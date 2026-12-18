@@ -27,6 +27,8 @@ class Reader extends AbstractCsvDocument implements \Iterator
     private int $offset = 0;
     private int $headerOffset = 0;
     private bool $readingHeaders = false;
+    /** @var \WeakReference<CsvFileObject>|null */
+    private ?\WeakReference $positionedDocument = null;
 
     public static function read(string $filePath, bool $hasHeaders = true): self
     {
@@ -161,6 +163,10 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
     public function valid(): bool
     {
+        if ($this->positionedDocument?->get() !== $this->getDocument()) {
+            $this->rewind();
+        }
+
         $this->row = $this->getCurrentRow();
 
         return $this->row instanceof Row;
@@ -168,12 +174,30 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
     public function rewind(): void
     {
-        $this->getDocument()->rewind();
+        $document = $this->getDocument();
+        $skippedBom = false;
+        if ($this->stripBom) {
+            // READ_AHEAD would parse the first record before we can skip the BOM.
+            $flags = $document->getFlags();
+            $document->setFlags($flags & ~\SplFileObject::READ_AHEAD);
+            try {
+                $document->rewind();
+                $skippedBom = $document->fread(\strlen($this->stripBom)) === $this->stripBom;
+            } finally {
+                $document->setFlags($flags);
+            }
+        }
+
+        if (!$skippedBom) {
+            $document->rewind();
+        } else {
+            $document->current();
+        }
 
         $dataOffset = $this->offset + $this->headerOffset;
         if ($this->hasHeaders) {
             if ($this->headerOffset) {
-                $this->getDocument()->seek($this->headerOffset);
+                $this->moveToRow($this->headerOffset, $skippedBom);
             }
 
             // Set headers to null first so the header row is a zero-based array and can be used
@@ -193,11 +217,30 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
             $this->headers = $headers;
 
-            ++$dataOffset;
+            // After skipping a BOM we advance relative to the header, not from byte zero.
+            $dataOffset = $skippedBom ? $this->offset + 1 : $dataOffset + 1;
         }
 
         if ($dataOffset > 0) {
-            $this->getDocument()->seek($dataOffset);
+            $this->moveToRow($dataOffset, $skippedBom);
+        }
+
+        $this->positionedDocument = \WeakReference::create($document);
+    }
+
+    private function moveToRow(int $offset, bool $skippedBom): void
+    {
+        $document = $this->getDocument();
+        if (!$skippedBom) {
+            $document->seek($offset);
+
+            return;
+        }
+
+        // seek() rewinds to byte zero, which would include the BOM again.
+        // Keys include skipped blank lines. Read each record even without READ_AHEAD.
+        for ($i = 0; $i < $offset && \is_array($document->current()); ++$i) {
+            $document->next();
         }
     }
 
@@ -251,14 +294,6 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
         if (!\is_array($cells) || $cells === [null]) {
             return null;
-        }
-
-        if ($this->key() === 0 && $this->stripBom) {
-            $stripped = StringUtil::stripBom($cells[0], $this->stripBom);
-
-            if ($stripped !== $cells[0]) {
-                $cells[0] = trim($stripped, $this->enclosure);
-            }
         }
 
         return new Row($cells, $this);

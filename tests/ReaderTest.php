@@ -53,6 +53,30 @@ class ReaderTest extends TestCase
         $this->assertFalse(StringUtil::hasBom($header, StringUtil::BOM_UTF8), 'UTF-8 BOM was stripped');
     }
 
+    public function testBomBeforeQuotedHeaderWithDelimiter(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"last, first\",id\nDoe,1\n");
+
+        $this->assertSame([['last, first' => 'Doe', 'id' => '1']], $reader->toArray());
+    }
+
+    public function testBomBeforeMultilineFieldWithoutHeaders(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"first\nline\",1\nnext,2\n", false);
+
+        $expected = [["first\nline", '1'], ['next', '2']];
+        $this->assertSame($expected, $reader->toArray());
+        $this->assertSame($expected, $reader->toArray());
+    }
+
+    public function testOffsetsAfterBomAndMultilineRecord(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"first\nline\"\nname\nskip\nkeep\n");
+        $reader->setHeaderOffset(1)->setOffset(1);
+
+        $this->assertSame([['name' => 'keep']], $reader->toArray());
+    }
+
     public function testNoBomStripping(): void
     {
         // Load our BOM prefixed file.
@@ -65,6 +89,24 @@ class ReaderTest extends TestCase
         $header = $headers[0];
 
         $this->assertTrue(StringUtil::hasBom($header, StringUtil::BOM_UTF8), 'UTF-8 BOM was not stripped');
+    }
+
+    public function testBomWithLeadingBlankLine(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\na,b\n1,2\n");
+
+        $this->assertSame([['a' => '1', 'b' => '2']], $reader->toArray());
+    }
+
+    public function testQuotedBomFieldWithoutExplicitRewind(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"a,b\",c\n1,2\n", false);
+
+        $this->assertTrue($reader->valid());
+        $this->assertSame(['a,b', 'c'], $reader->current()->toArray());
+        $reader->next();
+        $this->assertTrue($reader->valid());
+        $this->assertSame(['1', '2'], $reader->current()->toArray());
     }
 
     public function testBomStrippingWithoutRewind(): void
@@ -89,6 +131,14 @@ class ReaderTest extends TestCase
         $reader->setHeaderOffset(1);
 
         $this->assertSame([['name' => 'x'], ['name' => 'y']], $reader->toArray());
+    }
+
+    public function testBomHeaderOnlyWithoutTrailingNewlineOrReadAhead(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . 'a,b');
+        $reader->getDocument()->setFlags(\SplFileObject::READ_CSV);
+
+        $this->assertSame([], $reader->toArray());
     }
 
     public function testOffsetWithBomWithoutReadAhead(): void
