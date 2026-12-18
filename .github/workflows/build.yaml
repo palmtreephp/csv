@@ -58,3 +58,17 @@ jobs:
 
       - name: Tests
         run: php vendor/bin/phpunit
+
+  # The only check the master ruleset requires, so the matrix can change without updating the ruleset.
+  ci-success:
+    name: CI Success
+    # A skipped job counts as passing, so this has to run even when the jobs it needs fail.
+    if: always()
+    needs: [ run ]
+    runs-on: 'ubuntu-24.04'
+    permissions: {}
+    steps:
+      - name: Check that every job succeeded
+        run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.run.result }}
