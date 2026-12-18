@@ -21,6 +21,11 @@ class DateTimeNormalizer extends AbstractNormalizer
 
     protected function getNormalizedValue(string $value): ?\DateTime
     {
+        // createFromFormat throws a ValueError for null bytes instead of returning false.
+        if (str_contains($value, "\0")) {
+            return null;
+        }
+
         $format = str_contains($this->format, '!') || str_contains($this->format, '|') ? $this->format : '!' . $this->format;
 
         $dateTime = \DateTime::createFromFormat($format, $value);

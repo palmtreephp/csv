@@ -51,6 +51,13 @@ class DateTimeNormalizerTest extends TestCase
         $this->assertNull($result);
     }
 
+    public function testDateContainingNullByteReturnsNull(): void
+    {
+        $normalizer = new DateTimeNormalizer();
+
+        $this->assertNull($normalizer->normalize("2024-12-\x0025"));
+    }
+
     public function testDateTimeNormalizerFormatReturnsInstance(): void
     {
         $normalizer = new DateTimeNormalizer();
