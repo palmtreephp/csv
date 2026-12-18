@@ -91,6 +91,24 @@ class ReaderTest extends TestCase
         $this->assertTrue(StringUtil::hasBom($header, StringUtil::BOM_UTF8), 'UTF-8 BOM was not stripped');
     }
 
+    public function testBomWithLeadingBlankLine(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\na,b\n1,2\n");
+
+        $this->assertSame([['a' => '1', 'b' => '2']], $reader->toArray());
+    }
+
+    public function testQuotedBomFieldWithoutExplicitRewind(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"a,b\",c\n1,2\n", false);
+
+        $this->assertTrue($reader->valid());
+        $this->assertSame(['a,b', 'c'], $reader->current()->toArray());
+        $reader->next();
+        $this->assertTrue($reader->valid());
+        $this->assertSame(['1', '2'], $reader->current()->toArray());
+    }
+
     public function testBomStrippingWithoutRewind(): void
     {
         $reader = new Reader(__DIR__ . '/fixtures/products-bom.csv', false);
