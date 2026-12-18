@@ -67,6 +67,39 @@ class ReaderTest extends TestCase
         $this->assertTrue(StringUtil::hasBom($header, StringUtil::BOM_UTF8), 'UTF-8 BOM was not stripped');
     }
 
+    public function testBomStrippingWithoutRewind(): void
+    {
+        $reader = new Reader(__DIR__ . '/fixtures/products-bom.csv', false);
+
+        $this->assertTrue($reader->valid());
+        $this->assertSame('product_id', $reader->current()[0]);
+    }
+
+    public function testOffsetWithBomAndBlankLines(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "a,b\n\n1,2\n\n3,4\n5,6\n");
+        $reader->setOffset(1);
+
+        $this->assertSame([['a' => '3', 'b' => '4'], ['a' => '5', 'b' => '6']], $reader->toArray());
+    }
+
+    public function testHeaderOffsetWithBomAndBlankLines(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "Report\n\nname\nx\ny\n");
+        $reader->setHeaderOffset(1);
+
+        $this->assertSame([['name' => 'x'], ['name' => 'y']], $reader->toArray());
+    }
+
+    public function testOffsetWithBomWithoutReadAhead(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "a,b\n1,2\n3,4\n5,6\n");
+        $reader->getDocument()->setFlags(\SplFileObject::READ_CSV);
+        $reader->setOffset(2);
+
+        $this->assertSame([['a' => '5', 'b' => '6']], $reader->toArray());
+    }
+
     public function testHeaderOffset(): void
     {
         $reader = new Reader(__DIR__ . '/fixtures/products-offset.csv');
