@@ -53,6 +53,30 @@ class ReaderTest extends TestCase
         $this->assertFalse(StringUtil::hasBom($header, StringUtil::BOM_UTF8), 'UTF-8 BOM was stripped');
     }
 
+    public function testBomBeforeQuotedHeaderWithDelimiter(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"last, first\",id\nDoe,1\n");
+
+        $this->assertSame([['last, first' => 'Doe', 'id' => '1']], $reader->toArray());
+    }
+
+    public function testBomBeforeMultilineFieldWithoutHeaders(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"first\nline\",1\nnext,2\n", false);
+
+        $expected = [["first\nline", '1'], ['next', '2']];
+        $this->assertSame($expected, $reader->toArray());
+        $this->assertSame($expected, $reader->toArray());
+    }
+
+    public function testOffsetsAfterBomAndMultilineRecord(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . "\"first\nline\"\nname\nskip\nkeep\n");
+        $reader->setHeaderOffset(1)->setOffset(1);
+
+        $this->assertSame([['name' => 'keep']], $reader->toArray());
+    }
+
     public function testNoBomStripping(): void
     {
         // Load our BOM prefixed file.

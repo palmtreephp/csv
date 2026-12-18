@@ -168,12 +168,30 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
     public function rewind(): void
     {
-        $this->getDocument()->rewind();
+        $document = $this->getDocument();
+        $skippedBom = false;
+        if ($this->stripBom) {
+            // READ_AHEAD would parse the first record before we can skip the BOM.
+            $flags = $document->getFlags();
+            $document->setFlags($flags & ~\SplFileObject::READ_AHEAD);
+            try {
+                $document->rewind();
+                $skippedBom = $document->fread(\strlen($this->stripBom)) === $this->stripBom;
+            } finally {
+                $document->setFlags($flags);
+            }
+        }
+
+        if (!$skippedBom) {
+            $document->rewind();
+        } else {
+            $document->current();
+        }
 
         $dataOffset = $this->offset + $this->headerOffset;
         if ($this->hasHeaders) {
             if ($this->headerOffset) {
-                $this->getDocument()->seek($this->headerOffset);
+                $this->moveToRow($this->headerOffset, $skippedBom);
             }
 
             // Set headers to null first so the header row is a zero-based array and can be used
@@ -197,7 +215,22 @@ class Reader extends AbstractCsvDocument implements \Iterator
         }
 
         if ($dataOffset > 0) {
-            $this->getDocument()->seek($dataOffset);
+            $this->moveToRow($dataOffset, $skippedBom);
+        }
+    }
+
+    private function moveToRow(int $offset, bool $skippedBom): void
+    {
+        $document = $this->getDocument();
+        if (!$skippedBom) {
+            $document->seek($offset);
+
+            return;
+        }
+
+        // seek() rewinds to byte zero, which would include the BOM again.
+        while ($document->valid() && $document->key() < $offset) {
+            $document->next();
         }
     }
 
@@ -251,14 +284,6 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
         if (!\is_array($cells) || $cells === [null]) {
             return null;
-        }
-
-        if ($this->key() === 0 && $this->stripBom) {
-            $stripped = StringUtil::stripBom($cells[0], $this->stripBom);
-
-            if ($stripped !== $cells[0]) {
-                $cells[0] = trim($stripped, $this->enclosure);
-            }
         }
 
         return new Row($cells, $this);
