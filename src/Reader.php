@@ -239,8 +239,7 @@ class Reader extends AbstractCsvDocument implements \Iterator
 
         // seek() rewinds to byte zero, which would include the BOM again.
         // Keys include skipped blank lines. Read each record even without READ_AHEAD.
-        for ($i = 0; $i < $offset && $document->valid(); ++$i) {
-            $document->current();
+        for ($i = 0; $i < $offset && \is_array($document->current()); ++$i) {
             $document->next();
         }
     }

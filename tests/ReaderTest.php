@@ -133,6 +133,14 @@ class ReaderTest extends TestCase
         $this->assertSame([['name' => 'x'], ['name' => 'y']], $reader->toArray());
     }
 
+    public function testBomHeaderOnlyWithoutTrailingNewlineOrReadAhead(): void
+    {
+        $reader = new InlineReader(StringUtil::BOM_UTF8 . 'a,b');
+        $reader->getDocument()->setFlags(\SplFileObject::READ_CSV);
+
+        $this->assertSame([], $reader->toArray());
+    }
+
     public function testOffsetWithBomWithoutReadAhead(): void
     {
         $reader = new InlineReader(StringUtil::BOM_UTF8 . "a,b\n1,2\n3,4\n5,6\n");
