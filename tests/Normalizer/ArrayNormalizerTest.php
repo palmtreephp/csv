@@ -95,6 +95,22 @@ class ArrayNormalizerTest extends TestCase
         $this->assertSame(['one', 'two', 'three'], $value);
     }
 
+    public function testDelimiterOnlyTrimsCompleteSequences(): void
+    {
+        $normalizer = (new ArrayNormalizer())->delimiter('::');
+
+        $this->assertSame([':first', '', 'last:'], $normalizer->normalize(':first::::last:'));
+        $this->assertSame(['first', 'last'], $normalizer->normalize(' :: first::last :: '));
+        $this->assertSame([''], $normalizer->normalize('::::'));
+    }
+
+    public function testMultibyteDelimiterPreservesAdjacentCharacters(): void
+    {
+        $normalizer = (new ArrayNormalizer())->delimiter('、');
+
+        $this->assertSame(['あ', 'い'], $normalizer->normalize('あ、い'));
+    }
+
     public function testTabDelimiter(): void
     {
         $normalizer = new ArrayNormalizer();

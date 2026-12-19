@@ -8,15 +8,6 @@ class ArrayNormalizer extends AbstractNormalizer
 {
     /** @var non-empty-string */
     private string $delimiter = ',';
-    private StringNormalizer $stringNormalizer;
-
-    public function __construct(?NormalizerInterface $normalizer = null)
-    {
-        $this->stringNormalizer = new StringNormalizer();
-        $this->stringNormalizer->addTrimChar($this->delimiter);
-
-        parent::__construct($normalizer);
-    }
 
     /**
      * @return array<int, mixed>
@@ -32,7 +23,21 @@ class ArrayNormalizer extends AbstractNormalizer
      */
     protected function getNormalizedValue(string $value): array
     {
-        $normalizedValue = explode($this->delimiter, (string)$this->stringNormalizer->normalize($value));
+        // A trim() mask would strip individual bytes of the delimiter from valid values.
+        $parts = explode($this->delimiter, $value);
+        $first = 0;
+        $last = \count($parts) - 1;
+
+        while ($first < $last && trim($parts[$first]) === '') {
+            ++$first;
+        }
+        while ($last > $first && trim($parts[$last]) === '') {
+            --$last;
+        }
+
+        $parts[$first] = ltrim($parts[$first]);
+        $parts[$last] = rtrim($parts[$last]);
+        $normalizedValue = \array_slice($parts, $first, $last - $first + 1);
 
         foreach ($normalizedValue as &$part) {
             $part = $this->normalizer->normalize($part);
@@ -49,9 +54,6 @@ class ArrayNormalizer extends AbstractNormalizer
     public function delimiter(string $delimiter): self
     {
         $this->delimiter = $delimiter;
-
-        $this->stringNormalizer = new StringNormalizer();
-        $this->stringNormalizer->addTrimChar($this->delimiter);
 
         return $this;
     }
