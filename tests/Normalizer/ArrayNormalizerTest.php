@@ -111,6 +111,16 @@ class ArrayNormalizerTest extends TestCase
         $this->assertSame(['あ', 'い'], $normalizer->normalize('あ、い'));
     }
 
+    public function testSpacedDelimiterWithoutOuterWhitespace(): void
+    {
+        $numbers = (new ArrayNormalizer(new NumberNormalizer()))->delimiter(', ');
+        $this->assertSame([1, 2, 3], $numbers->normalize('1, 2, 3,'));
+        $this->assertSame([1, 2], $numbers->normalize(',1, 2'));
+
+        $strings = (new ArrayNormalizer())->delimiter(' | ');
+        $this->assertSame(['a', 'b'], $strings->normalize('| a | b |'));
+    }
+
     public function testTabDelimiter(): void
     {
         $normalizer = new ArrayNormalizer();

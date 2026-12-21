@@ -23,21 +23,20 @@ class ArrayNormalizer extends AbstractNormalizer
      */
     protected function getNormalizedValue(string $value): array
     {
-        // A trim() mask would strip individual bytes of the delimiter from valid values.
-        $parts = explode($this->delimiter, $value);
-        $first = 0;
-        $last = \count($parts) - 1;
+        // At the edges, surrounding whitespace may be absent. Match whole tokens, not a byte mask.
+        $value = trim($value);
+        $token = trim($this->delimiter);
 
-        while ($first < $last && trim($parts[$first]) === '') {
-            ++$first;
-        }
-        while ($last > $first && trim($parts[$last]) === '') {
-            --$last;
+        if ($token !== '') {
+            while (str_starts_with($value, $token)) {
+                $value = ltrim(substr($value, \strlen($token)));
+            }
+            while (str_ends_with($value, $token)) {
+                $value = rtrim(substr($value, 0, -\strlen($token)));
+            }
         }
 
-        $parts[$first] = ltrim($parts[$first]);
-        $parts[$last] = rtrim($parts[$last]);
-        $normalizedValue = \array_slice($parts, $first, $last - $first + 1);
+        $normalizedValue = explode($this->delimiter, $value);
 
         foreach ($normalizedValue as &$part) {
             $part = $this->normalizer->normalize($part);
