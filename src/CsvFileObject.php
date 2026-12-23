@@ -29,7 +29,7 @@ class CsvFileObject extends \SplFileObject
 
         $bytes = $this->fwrite($line);
 
-        if ($bytes === false) {
+        if ($bytes === false || $bytes !== \strlen($line)) {
             throw new \RuntimeException('Failed to write CSV row to file.');
         }
 

@@ -42,6 +42,20 @@ class CsvFileObjectTest extends TestCase
         unlink($tempFile);
     }
 
+    public function testShortWriteDoesNotSilentlyTruncateARow(): void
+    {
+        $file = new class('php://temp', 'w+') extends CsvFileObject {
+            public function fwrite(string $data, ?int $length = null): int|false
+            {
+                return parent::fwrite($data, 2);
+            }
+        };
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Failed to write CSV row to file.');
+        $file->fwriteCsv(['hello']);
+    }
+
     public function testCsvFileObjectIsInstanceOfSplFileObject(): void
     {
         $tempFile = tempnam(sys_get_temp_dir(), 'phpunit_csv_');
