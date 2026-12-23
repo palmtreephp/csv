@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.2] - 2026-12-23
+
+### Fixed
+
+- `ArrayNormalizer` no longer corrupts multibyte characters at the start or end
+  of a cell when the delimiter is multibyte, such as `、`.
+- `ArrayNormalizer` only removes whole delimiters from the start and end of a
+  cell, so a `::` delimiter keeps a single `:` there.
+- `DateTimeNormalizer` returns `null` for a value containing a null byte instead
+  of throwing a `ValueError`.
+
 ## [5.1.1] - 2026-12-18
 
 ### Changed
@@ -111,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Content-Disposition` header. An ASCII fallback is sent alongside an
   RFC 5987 `filename*`.
 
+[5.1.2]: https://github.com/palmtreephp/csv/compare/v5.1.1...v5.1.2
 [5.1.1]: https://github.com/palmtreephp/csv/compare/v5.1.0...v5.1.1
 [5.1.0]: https://github.com/palmtreephp/csv/compare/v5.0.0...v5.1.0
 [5.0.0]: https://github.com/palmtreephp/csv/compare/v4.0.1...v5.0.0
